@@ -55,3 +55,7 @@ code form-panic-bureau.code-workspace
 ```text
 https://hjosugi.github.io/form-panic-bureau/
 ```
+
+## License
+
+0BSD. You can use, copy, modify, and distribute this project for almost any purpose.
