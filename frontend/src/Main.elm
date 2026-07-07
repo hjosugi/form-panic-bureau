@@ -11,7 +11,7 @@ import Time
 main : Program Flags Model Msg
 main =
     Browser.element
-        { init = \_ -> ( initialModel, Cmd.none )
+        { init = \flags -> ( { initialModel | demoMode = flags.demoMode }, Cmd.none )
         , update = update
         , subscriptions = subscriptions
         , view = view
@@ -24,7 +24,14 @@ subscriptions model =
         Playing ->
             Sub.batch
                 [ Time.every 1000 Tick
-                , Time.every 850 Flip
+                , Time.every
+                    (if model.hard then
+                        550
+
+                     else
+                        850
+                    )
+                    Flip
                 ]
 
         _ ->
@@ -43,13 +50,15 @@ update msg model =
             ( { initialModel
                 | screen = Playing
                 , config = config
+                , hard = model.hard
+                , demoMode = model.demoMode
                 , message = "受付開始。今日のルールは左のチェックリストを確認してください。"
               }
             , Cmd.none
             )
 
         Restart ->
-            ( initialModel, Cmd.none )
+            ( { initialModel | demoMode = model.demoMode }, Cmd.none )
 
         Tick _ ->
             tick model
@@ -74,6 +83,9 @@ update msg model =
 
         ToggleSurvey checked ->
             ( { model | survey = checked }, Cmd.none )
+
+        ToggleHard checked ->
+            ( { model | hard = checked }, Cmd.none )
 
         AdjustCopies delta ->
             ( { model | copies = clamp 0 9 (model.copies + delta) }, Cmd.none )
@@ -135,9 +147,32 @@ submit model =
         )
 
     else
-        ( { model
-            | misclicks = model.misclicks + 1
-            , message = currentFace model.flip ++ " を押してしまいました。ボタンが ACCEPT になる瞬間を狙ってください。"
-          }
-        , Cmd.none
-        )
+        let
+            penalty =
+                if model.hard then
+                    5
+
+                else
+                    3
+
+            remaining =
+                model.secondsLeft - penalty
+        in
+        if remaining <= 0 then
+            ( { model
+                | screen = Lost
+                , secondsLeft = 0
+                , misclicks = model.misclicks + 1
+                , message = currentFace model.flip ++ " を押してしまい、残り時間を使い果たしました。"
+              }
+            , Cmd.none
+            )
+
+        else
+            ( { model
+                | misclicks = model.misclicks + 1
+                , secondsLeft = remaining
+                , message = currentFace model.flip ++ " を押して " ++ String.fromInt penalty ++ " 秒失いました。ボタンが ACCEPT になる瞬間を狙ってください。"
+              }
+            , Cmd.none
+            )

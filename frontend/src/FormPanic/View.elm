@@ -1,7 +1,7 @@
 module FormPanic.View exposing (view)
 
 import FormPanic.Rules exposing (accepted, rules)
-import FormPanic.Types exposing (Model, Msg(..), Rule, Screen(..), currentFace, timeLimit)
+import FormPanic.Types exposing (Model, Msg(..), Rule, Screen(..), currentFace, finalScore, timeLimit)
 import Html exposing (Html, button, div, h1, h2, header, input, label, li, main_, option, p, section, select, small, span, strong, text, ul)
 import Html.Attributes exposing (checked, class, classList, disabled, for, id, placeholder, selected, style, type_, value)
 import Html.Events exposing (on, onCheck, onClick, onInput)
@@ -20,6 +20,11 @@ view model =
                 , div []
                     [ h1 [] [ text "Form Panic" ]
                     , p [] [ text "60秒で理不尽フォームを受理させるブラウザゲーム" ]
+                    , if model.demoMode then
+                        span [ class "demo-badge" ] [ text "DEMO" ]
+
+                      else
+                        text ""
                     ]
                 ]
             , viewTimer model
@@ -33,7 +38,7 @@ view model =
                 [ viewBanner model
                 , case model.screen of
                     Ready ->
-                        viewReady
+                        viewReady model
 
                     Playing ->
                         viewForm model
@@ -131,11 +136,15 @@ viewBanner model =
         ]
 
 
-viewReady : Html Msg
-viewReady =
+viewReady : Model -> Html Msg
+viewReady model =
     div [ class "ready-card" ]
         [ h2 [] [ text "受付番号 404" ]
         , p [] [ text "ルールは毎回ランダムです。左のチェックリストを全部そろえて、ボタンが ACCEPT になった瞬間に押してください。ボタンは少しだけ逃げます。" ]
+        , label [ class "hard-toggle" ]
+            [ input [ type_ "checkbox", checked model.hard, onCheck ToggleHard ] []
+            , span [] [ text "ハードモード: ボタンが速く・大きく逃げ、誤爆ペナルティも増加（スコア2倍）" ]
+            ]
         , button [ type_ "button", class "primary-action", onClick Start ] [ text "Start" ]
         ]
 
@@ -211,6 +220,7 @@ viewActions model =
                 , onClick Submit
                 , style "transform" (buttonTransform model)
                 , on "mouseenter" (Decode.succeed ButtonDodged)
+                , on "touchstart" (Decode.succeed ButtonDodged)
                 ]
                 [ text
                     (if ready then
@@ -279,27 +289,50 @@ viewResult won model =
                     ++ " 回"
                 )
             ]
+        , p [ class "score-line" ]
+            [ text ("SCORE " ++ String.fromInt (finalScore model))
+            , if model.hard then
+                span [ class "hard-badge" ] [ text "HARD ×2" ]
+
+              else
+                text ""
+            ]
         , button [ type_ "button", class "primary-action", onClick Start ] [ text "もう一度" ]
         ]
 
 
 buttonTransform : Model -> String
 buttonTransform model =
+    let
+        factor =
+            if model.hard then
+                1.8
+
+            else
+                1.0
+
+        move x y =
+            "translate("
+                ++ String.fromFloat (x * factor)
+                ++ "px, "
+                ++ String.fromFloat (y * factor)
+                ++ "px)"
+    in
     case modBy 5 (model.elapsed + model.dodges) of
         0 ->
-            "translate(0, 0)"
+            move 0 0
 
         1 ->
-            "translate(-24px, -8px)"
+            move -24 -8
 
         2 ->
-            "translate(30px, 8px)"
+            move 30 8
 
         3 ->
-            "translate(-12px, 24px)"
+            move -12 24
 
         _ ->
-            "translate(18px, -18px)"
+            move 18 -18
 
 
 screenLabel : Screen -> String
