@@ -7,6 +7,7 @@ module FormPanic.Types exposing
     , Screen(..)
     , currentFace
     , defaultConfig
+    , finalScore
     , initialModel
     , timeLimit
     )
@@ -54,6 +55,8 @@ type alias Model =
     , copies : Int
     , dodges : Int
     , misclicks : Int
+    , hard : Bool
+    , demoMode : Bool
     , message : String
     }
 
@@ -70,6 +73,7 @@ type Msg
     | ToggleTerms Bool
     | ToggleMail Bool
     | ToggleSurvey Bool
+    | ToggleHard Bool
     | AdjustCopies Int
     | ButtonDodged
     | Submit
@@ -134,5 +138,26 @@ initialModel =
     , copies = 1
     , dodges = 0
     , misclicks = 0
+    , hard = False
+    , demoMode = False
     , message = "60秒以内に、受付フォームをなんとか受理させてください。"
     }
+
+
+{-| Final score for the result screen. Remaining time is the main driver;
+misclicks and a dodged button chip away at it. Hard mode doubles the payout.
+-}
+finalScore : Model -> Int
+finalScore model =
+    let
+        base =
+            model.secondsLeft * 10 - model.misclicks * 20 - model.dodges * 3
+
+        multiplier =
+            if model.hard then
+                2
+
+            else
+                1
+    in
+    max 0 base * multiplier
