@@ -43,10 +43,10 @@ nix run .#dev
 
 ```bash
 direnv allow
-code form-panic-bureau.code-workspace
+code .
 ```
 
-推奨拡張はElm Language Server、Nix IDE、direnvです。workspace内のtaskは`nix develop --command ...`経由で動きます。
+推奨拡張はElm Language Server、Nix IDE、direnvです。`.vscode/tasks.json`のtaskは`nix develop --command ...`経由で動きます。Elmプロジェクト本体は`frontend/`にあります（`frontend/elm.json`が唯一の定義）。
 
 ## デプロイ
 
