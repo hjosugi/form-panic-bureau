@@ -1,22 +1,42 @@
 module FormPanic.Types exposing
-    ( Config
+    ( BestScore
+    , BestScores
+    , Config
+    , CopiesRule(..)
+    , Feedback(..)
     , Flags
+    , GameMode(..)
     , Model
     , Msg(..)
+    , NameRule(..)
     , Rule
     , Screen(..)
     , currentFace
     , defaultConfig
-    , finalScore
     , initialModel
-    , timeLimit
+    , isTimedMode
+    , modeKey
+    , modeLabel
+    , modeTimeLimit
+    , score
     )
-
-import Time
 
 
 type alias Flags =
-    { demoMode : Bool }
+    { demoMode : Bool
+    , today : String
+    , seed : Maybe Int
+    , bestScores : BestScores
+    }
+
+
+type GameMode
+    = Classic
+    | DailyChallenge
+    | HardMode
+    | EndlessMode
+    | SpeedrunMode
+    | ZombieMode
 
 
 type Screen
@@ -26,13 +46,56 @@ type Screen
     | Lost
 
 
+type Feedback
+    = Neutral
+    | Success
+    | Warning
+    | Danger
+
+
+type NameRule
+    = NameMin Int
+    | NameFullWidthOnly
+    | NameRequiresSpace
+
+
+type CopiesRule
+    = CopiesExact
+    | CopiesEven
+
+
+type alias BestScore =
+    { mode : String
+    , score : Int
+    , secondsLeft : Int
+    , elapsed : Int
+    , formsCleared : Int
+    , dodges : Int
+    , misclicks : Int
+    , date : String
+    }
+
+
+type alias BestScores =
+    { classic : Maybe BestScore
+    , daily : Maybe BestScore
+    , hard : Maybe BestScore
+    , endless : Maybe BestScore
+    , speedrun : Maybe BestScore
+    , zombie : Maybe BestScore
+    }
+
+
 {-| The randomized rule set for a single round. Generated fresh every game so
 no two rounds ask for exactly the same thing.
 -}
 type alias Config =
-    { nameMin : Int
+    { nameRule : NameRule
     , emailTld : String
+    , emailNoPlus : Bool
     , windowOpen : Int
+    , windowOrder : List Int
+    , copiesRule : CopiesRule
     , copiesTarget : Int
     , termsWanted : Bool
     , mailWanted : Bool
@@ -42,10 +105,15 @@ type alias Config =
 
 type alias Model =
     { screen : Screen
+    , mode : GameMode
     , secondsLeft : Int
     , elapsed : Int
     , flip : Int
     , config : Config
+    , today : String
+    , dailySeed : Int
+    , bestScores : BestScores
+    , demoMode : Bool
     , fullName : String
     , email : String
     , window : String
@@ -53,27 +121,32 @@ type alias Model =
     , mail : Bool
     , survey : Bool
     , copies : Int
+    , formsCleared : Int
     , dodges : Int
     , misclicks : Int
-    , hard : Bool
-    , demoMode : Bool
+    , hardRuleShifted : Bool
     , message : String
+    , feedback : Feedback
+    , feedbackTick : Int
     }
 
 
 type Msg
     = Start
+    | SelectMode GameMode
     | GotConfig Config
+    | GotNextConfig Config
     | Restart
-    | Tick Time.Posix
-    | Flip Time.Posix
+    | Tick
+    | Flip
+    | ZombiePulse
+    | GotZombieField Int
     | FullNameChanged String
     | EmailChanged String
     | WindowChanged String
     | ToggleTerms Bool
     | ToggleMail Bool
     | ToggleSurvey Bool
-    | ToggleHard Bool
     | AdjustCopies Int
     | ButtonDodged
     | Submit
@@ -89,6 +162,27 @@ type alias Rule =
 timeLimit : Int
 timeLimit =
     60
+
+
+modeTimeLimit : GameMode -> Int
+modeTimeLimit mode =
+    case mode of
+        HardMode ->
+            45
+
+        EndlessMode ->
+            45
+
+        SpeedrunMode ->
+            0
+
+        _ ->
+            timeLimit
+
+
+isTimedMode : GameMode -> Bool
+isTimedMode mode =
+    mode /= SpeedrunMode
 
 
 {-| What the Accept button shows right now. It cycles on a fixed interval, and
@@ -112,9 +206,12 @@ currentFace flip =
 
 defaultConfig : Config
 defaultConfig =
-    { nameMin = 3
+    { nameRule = NameMin 3
     , emailTld = ".dev"
+    , emailNoPlus = False
     , windowOpen = 3
+    , windowOrder = [ 1, 2, 3, 4 ]
+    , copiesRule = CopiesExact
     , copiesTarget = 3
     , termsWanted = True
     , mailWanted = False
@@ -122,13 +219,29 @@ defaultConfig =
     }
 
 
+emptyBestScores : BestScores
+emptyBestScores =
+    { classic = Nothing
+    , daily = Nothing
+    , hard = Nothing
+    , endless = Nothing
+    , speedrun = Nothing
+    , zombie = Nothing
+    }
+
+
 initialModel : Model
 initialModel =
     { screen = Ready
+    , mode = Classic
     , secondsLeft = timeLimit
     , elapsed = 0
     , flip = 0
     , config = defaultConfig
+    , today = ""
+    , dailySeed = 0
+    , bestScores = emptyBestScores
+    , demoMode = False
     , fullName = ""
     , email = ""
     , window = "none"
@@ -136,28 +249,91 @@ initialModel =
     , mail = False
     , survey = False
     , copies = 1
+    , formsCleared = 0
     , dodges = 0
     , misclicks = 0
-    , hard = False
-    , demoMode = False
+    , hardRuleShifted = False
     , message = "60秒以内に、受付フォームをなんとか受理させてください。"
+    , feedback = Neutral
+    , feedbackTick = 0
     }
 
 
-{-| Final score for the result screen. Remaining time is the main driver;
-misclicks and a dodged button chip away at it. Hard mode doubles the payout.
--}
-finalScore : Model -> Int
-finalScore model =
-    let
-        base =
-            model.secondsLeft * 10 - model.misclicks * 20 - model.dodges * 3
+modeKey : GameMode -> String
+modeKey mode =
+    case mode of
+        Classic ->
+            "classic"
 
-        multiplier =
-            if model.hard then
-                2
+        DailyChallenge ->
+            "daily"
+
+        HardMode ->
+            "hard"
+
+        EndlessMode ->
+            "endless"
+
+        SpeedrunMode ->
+            "speedrun"
+
+        ZombieMode ->
+            "zombie"
+
+
+modeLabel : GameMode -> String
+modeLabel mode =
+    case mode of
+        Classic ->
+            "Classic"
+
+        DailyChallenge ->
+            "Daily"
+
+        HardMode ->
+            "Hard"
+
+        EndlessMode ->
+            "Endless"
+
+        SpeedrunMode ->
+            "Speedrun"
+
+        ZombieMode ->
+            "Zombie"
+
+
+score : Model -> Int
+score model =
+    let
+        cleared =
+            if model.screen == Won && model.formsCleared == 0 then
+                1
 
             else
-                1
+                model.formsCleared
+
+        base =
+            case model.mode of
+                Classic ->
+                    1000 + (model.secondsLeft * 75)
+
+                DailyChallenge ->
+                    1200 + (model.secondsLeft * 80)
+
+                HardMode ->
+                    1500 + (model.secondsLeft * 90)
+
+                EndlessMode ->
+                    (cleared * 1200) + (model.secondsLeft * 20)
+
+                SpeedrunMode ->
+                    5000 - (model.elapsed * 25)
+
+                ZombieMode ->
+                    1300 + (model.secondsLeft * 75)
+
+        penalties =
+            (model.misclicks * 160) + (model.dodges * 8)
     in
-    max 0 base * multiplier
+    max 0 (base - penalties)

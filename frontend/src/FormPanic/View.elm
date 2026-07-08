@@ -1,19 +1,18 @@
 module FormPanic.View exposing (view)
 
 import FormPanic.Rules exposing (accepted, rules)
-import FormPanic.Types exposing (Model, Msg(..), Rule, Screen(..), currentFace, finalScore, timeLimit)
+import FormPanic.Types exposing (BestScore, Feedback(..), GameMode(..), Model, Msg(..), Rule, Screen(..), currentFace, isTimedMode, modeKey, modeLabel, modeTimeLimit, score)
 import Html exposing (Html, button, div, h1, h2, header, input, label, li, main_, option, p, section, select, small, span, strong, text, ul)
-import Html.Attributes exposing (checked, class, classList, disabled, for, id, placeholder, selected, style, type_, value)
-import Html.Events exposing (on, onCheck, onClick, onInput)
+import Html.Attributes exposing (attribute, checked, class, classList, disabled, for, id, placeholder, selected, style, type_, value)
+import Html.Events exposing (custom, on, onCheck, onClick, onInput)
 import Json.Decode as Decode
-import String
 import Svg exposing (circle, defs, linearGradient, path, rect, stop, svg, text_)
 import Svg.Attributes as SvgAttr
 
 
 view : Model -> Html Msg
 view model =
-    div [ class "game-shell" ]
+    div [ classList [ ( "game-shell", True ), ( "time-danger", model.screen == Playing && isTimedMode model.mode && model.secondsLeft <= 10 ) ] ]
         [ header [ class "topbar" ]
             [ div [ class "brand" ]
                 [ viewSeal
@@ -72,13 +71,35 @@ viewSeal =
 viewTimer : Model -> Html Msg
 viewTimer model =
     let
+        limit =
+            modeTimeLimit model.mode
+
         pct =
-            (toFloat model.secondsLeft / toFloat timeLimit) * 100
+            if limit <= 0 then
+                100
+
+            else
+                (toFloat model.secondsLeft / toFloat limit) * 100
+
+        timerText =
+            if isTimedMode model.mode then
+                String.fromInt model.secondsLeft ++ "s"
+
+            else
+                String.fromInt model.elapsed ++ "s"
     in
     div [ class "timer" ]
-        [ span [] [ text "TIME" ]
-        , strong [ classList [ ( "danger", model.secondsLeft <= 10 ) ] ] [ text (String.fromInt model.secondsLeft ++ "s") ]
-        , div [ class "timer-track" ] [ div [ class "timer-fill", style "width" (String.fromFloat pct ++ "%") ] [] ]
+        [ span []
+            [ text
+                (if isTimedMode model.mode then
+                    "TIME"
+
+                 else
+                    "ELAPSED"
+                )
+            ]
+        , strong [ classList [ ( "danger", isTimedMode model.mode && model.secondsLeft <= 10 ) ] ] [ text timerText ]
+        , div [ class "timer-track" ] [ div [ classList [ ( "timer-fill", True ), ( "danger", isTimedMode model.mode && model.secondsLeft <= 10 ) ], style "width" (String.fromFloat pct ++ "%") ] [] ]
         ]
 
 
@@ -97,7 +118,13 @@ viewProgress model =
     div [ class "card" ]
         [ h2 [] [ text "Progress" ]
         , div [ class "big-count" ] [ text (String.fromInt done ++ "/" ++ String.fromInt total) ]
-        , p [] [ text "毎回ルールが変わります。チェックリストどおりに埋めてください。" ]
+        , p [] [ text ("Mode: " ++ modeLabel model.mode) ]
+        , if model.mode == EndlessMode then
+            p [] [ text ("Accepted: " ++ String.fromInt model.formsCleared) ]
+
+          else
+            text ""
+        , viewBestScore model
         ]
 
 
@@ -130,7 +157,16 @@ viewRule rule =
 
 viewBanner : Model -> Html Msg
 viewBanner model =
-    div [ class "banner" ]
+    div
+        [ classList
+            [ ( "banner", True )
+            , ( feedbackClass model.feedback, True )
+            , ( "pulse-a", modBy 2 model.feedbackTick == 0 )
+            , ( "pulse-b", modBy 2 model.feedbackTick == 1 )
+            ]
+        , attribute "role" "status"
+        , attribute "aria-live" "polite"
+        ]
         [ strong [] [ text (screenLabel model.screen) ]
         , span [] [ text model.message ]
         ]
@@ -141,10 +177,19 @@ viewReady model =
     div [ class "ready-card" ]
         [ h2 [] [ text "受付番号 404" ]
         , p [] [ text "ルールは毎回ランダムです。左のチェックリストを全部そろえて、ボタンが ACCEPT になった瞬間に押してください。ボタンは少しだけ逃げます。" ]
-        , label [ class "hard-toggle" ]
-            [ input [ type_ "checkbox", checked model.hard, onCheck ToggleHard ] []
-            , span [] [ text "ハードモード: ボタンが速く・大きく逃げ、誤爆ペナルティも増加（スコア2倍）" ]
+        , div [ class "mode-picker" ]
+            [ viewModeButton Classic model.mode
+            , viewModeButton DailyChallenge model.mode
+            , viewModeButton HardMode model.mode
+            , viewModeButton EndlessMode model.mode
+            , viewModeButton SpeedrunMode model.mode
+            , viewModeButton ZombieMode model.mode
             ]
+        , if model.mode == DailyChallenge then
+            p [ class "seed-line" ] [ text ("Share seed: ?seed=" ++ String.fromInt model.dailySeed) ]
+
+          else
+            text ""
         , button [ type_ "button", class "primary-action", onClick Start ] [ text "Start" ]
         ]
 
@@ -159,12 +204,9 @@ viewForm model =
                 [ input [ type_ "text", placeholder "you@example.dev", value model.email, onInput EmailChanged ] [] ]
             , field "窓口"
                 [ select [ value model.window, onInput WindowChanged ]
-                    [ option [ value "none", selected (model.window == "none") ] [ text "選択してください" ]
-                    , option [ value "window-1", selected (model.window == "window-1") ] [ text "1番: 早そう" ]
-                    , option [ value "window-2", selected (model.window == "window-2") ] [ text "2番: 閉鎖中" ]
-                    , option [ value "window-3", selected (model.window == "window-3") ] [ text "3番: 普通" ]
-                    , option [ value "window-4", selected (model.window == "window-4") ] [ text "4番: 偉そう" ]
-                    ]
+                    (option [ value "none", selected (model.window == "none") ] [ text "選択してください" ]
+                        :: List.map (windowOption model.window) model.config.windowOrder
+                    )
                 ]
             , field "申請部数"
                 [ div [ class "stepper" ]
@@ -220,7 +262,14 @@ viewActions model =
                 , onClick Submit
                 , style "transform" (buttonTransform model)
                 , on "mouseenter" (Decode.succeed ButtonDodged)
-                , on "touchstart" (Decode.succeed ButtonDodged)
+                , on "pointerenter" (Decode.succeed ButtonDodged)
+                , custom "touchstart"
+                    (Decode.succeed
+                        { message = ButtonDodged
+                        , stopPropagation = True
+                        , preventDefault = True
+                        }
+                    )
                 ]
                 [ text
                     (if ready then
@@ -280,23 +329,21 @@ viewResult won model =
             ]
         , p []
             [ text
-                ("残り "
-                    ++ String.fromInt model.secondsLeft
-                    ++ " 秒 / ボタン逃走 "
-                    ++ String.fromInt model.dodges
-                    ++ " 回 / 誤爆 "
-                    ++ String.fromInt model.misclicks
-                    ++ " 回"
-                )
+                (resultStats model)
             ]
         , p [ class "score-line" ]
-            [ text ("SCORE " ++ String.fromInt (finalScore model))
-            , if model.hard then
-                span [ class "hard-badge" ] [ text "HARD ×2" ]
-
-              else
-                text ""
+            [ text
+                ("Score "
+                    ++ String.fromInt (score model)
+                    ++ " / Best "
+                    ++ bestScoreText model
+                )
             ]
+        , if model.mode == DailyChallenge then
+            p [ class "seed-line" ] [ text ("Daily seed " ++ String.fromInt model.dailySeed) ]
+
+          else
+            text ""
         , button [ type_ "button", class "primary-action", onClick Start ] [ text "もう一度" ]
         ]
 
@@ -304,35 +351,31 @@ viewResult won model =
 buttonTransform : Model -> String
 buttonTransform model =
     let
-        factor =
-            if model.hard then
-                1.8
+        distance =
+            if model.mode == HardMode then
+                1.45
 
             else
-                1.0
+                1
 
-        move x y =
-            "translate("
-                ++ String.fromFloat (x * factor)
-                ++ "px, "
-                ++ String.fromFloat (y * factor)
-                ++ "px)"
+        px value =
+            String.fromFloat (toFloat value * distance) ++ "px"
     in
-    case modBy 5 (model.elapsed + model.dodges) of
+    case modBy 5 (model.elapsed + model.dodges + model.flip) of
         0 ->
-            move 0 0
+            "translate(0, 0)"
 
         1 ->
-            move -24 -8
+            "translate(" ++ px -24 ++ ", " ++ px -8 ++ ")"
 
         2 ->
-            move 30 8
+            "translate(" ++ px 30 ++ ", " ++ px 8 ++ ")"
 
         3 ->
-            move -12 24
+            "translate(" ++ px -12 ++ ", " ++ px 24 ++ ")"
 
         _ ->
-            move 18 -18
+            "translate(" ++ px 18 ++ ", " ++ px -18 ++ ")"
 
 
 screenLabel : Screen -> String
@@ -349,3 +392,141 @@ screenLabel screen =
 
         Lost ->
             "TIMEOUT"
+
+
+viewModeButton : GameMode -> GameMode -> Html Msg
+viewModeButton mode current =
+    button
+        [ type_ "button"
+        , classList [ ( "mode-button", True ), ( "active", mode == current ) ]
+        , onClick (SelectMode mode)
+        ]
+        [ strong [] [ text (modeLabel mode) ]
+        , small [] [ text (modeCopy mode) ]
+        ]
+
+
+modeCopy : GameMode -> String
+modeCopy mode =
+    case mode of
+        Classic ->
+            "60s random"
+
+        DailyChallenge ->
+            "fixed today"
+
+        HardMode ->
+            "rule shift"
+
+        EndlessMode ->
+            "chain forms"
+
+        SpeedrunMode ->
+            "best time"
+
+        ZombieMode ->
+            "resets inputs"
+
+
+windowOption : String -> Int -> Html Msg
+windowOption current number =
+    let
+        optionValue =
+            "window-" ++ String.fromInt number
+    in
+    option [ value optionValue, selected (current == optionValue) ] [ text (windowLabel number) ]
+
+
+windowLabel : Int -> String
+windowLabel number =
+    case number of
+        1 ->
+            "1番: 早そう"
+
+        2 ->
+            "2番: 閉鎖中"
+
+        3 ->
+            "3番: 普通"
+
+        _ ->
+            "4番: 偉そう"
+
+
+viewBestScore : Model -> Html Msg
+viewBestScore model =
+    p [ class "best-score" ] [ text ("Best: " ++ bestScoreText model) ]
+
+
+bestScoreText : Model -> String
+bestScoreText model =
+    case bestForMode model of
+        Nothing ->
+            "-"
+
+        Just best ->
+            String.fromInt best.score ++ " pts"
+
+
+bestForMode : Model -> Maybe BestScore
+bestForMode model =
+    case modeKey model.mode of
+        "daily" ->
+            model.bestScores.daily
+
+        "hard" ->
+            model.bestScores.hard
+
+        "endless" ->
+            model.bestScores.endless
+
+        "speedrun" ->
+            model.bestScores.speedrun
+
+        "zombie" ->
+            model.bestScores.zombie
+
+        _ ->
+            model.bestScores.classic
+
+
+feedbackClass : Feedback -> String
+feedbackClass feedback =
+    case feedback of
+        Neutral ->
+            "feedback-neutral"
+
+        Success ->
+            "feedback-success"
+
+        Warning ->
+            "feedback-warning"
+
+        Danger ->
+            "feedback-danger"
+
+
+resultStats : Model -> String
+resultStats model =
+    let
+        timerStat =
+            if isTimedMode model.mode then
+                "残り " ++ String.fromInt model.secondsLeft ++ " 秒"
+
+            else
+                "経過 " ++ String.fromInt model.elapsed ++ " 秒"
+
+        acceptedStat =
+            if model.mode == EndlessMode then
+                " / 受理 " ++ String.fromInt model.formsCleared ++ " 件"
+
+            else
+                ""
+    in
+    timerStat
+        ++ acceptedStat
+        ++ " / ボタン逃走 "
+        ++ String.fromInt model.dodges
+        ++ " 回 / 誤爆 "
+        ++ String.fromInt model.misclicks
+        ++ " 回"
