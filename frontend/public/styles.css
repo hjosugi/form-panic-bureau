@@ -61,6 +61,11 @@ select:focus-visible {
   min-height: 100vh;
 }
 
+.game-shell.time-danger .timer {
+  border-color: var(--accent-strong);
+  box-shadow: 0 0 0 4px rgb(214 61 99 / 16%);
+}
+
 .topbar {
   display: flex;
   align-items: center;
@@ -136,6 +141,11 @@ select:focus-visible {
   border-radius: inherit;
   background: linear-gradient(90deg, var(--teal), var(--yellow), var(--accent));
   transition: width 180ms ease;
+}
+
+.timer-fill.danger {
+  background: linear-gradient(90deg, var(--yellow), var(--accent), var(--accent-strong));
+  animation: dangerPulse 900ms ease-in-out infinite alternate;
 }
 
 .game-board {
@@ -277,6 +287,28 @@ select:focus-visible {
   line-height: 1.4;
 }
 
+.banner.feedback-success {
+  background: #123f2b;
+}
+
+.banner.feedback-warning {
+  background: #3a3148;
+}
+
+.banner.feedback-danger {
+  background: #552233;
+}
+
+.banner.feedback-warning.pulse-a,
+.banner.feedback-danger.pulse-a {
+  animation: bannerShakeA 220ms ease-out;
+}
+
+.banner.feedback-warning.pulse-b,
+.banner.feedback-danger.pulse-b {
+  animation: bannerShakeB 220ms ease-out;
+}
+
 .ready-card,
 .result-card {
   min-height: 370px;
@@ -287,6 +319,40 @@ select:focus-visible {
 .result-card h2 {
   font-size: clamp(2rem, 6vw, 4.8rem);
   line-height: 0.95;
+}
+
+.mode-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.mode-button {
+  display: grid;
+  gap: 5px;
+  min-height: 76px;
+  border: 2px solid #2f3a41;
+  border-radius: 7px;
+  padding: 10px;
+  background: #fffdf8;
+  color: var(--ink);
+  text-align: left;
+}
+
+.mode-button.active {
+  background: #e1f3f4;
+  box-shadow: inset 0 -5px 0 var(--teal);
+}
+
+.mode-button strong,
+.mode-button small {
+  display: block;
+}
+
+.mode-button small {
+  color: var(--muted);
+  font-size: 0.76rem;
 }
 
 .form-card {
@@ -429,6 +495,7 @@ select {
 
 .moving-action {
   min-width: 128px;
+  touch-action: manipulation;
 }
 
 /* Only the ACCEPT face is the green "go" state. The DENY/REJECT face uses a
@@ -444,6 +511,16 @@ select {
 
 .result-card.won {
   background: #effaf2;
+}
+
+.seed-line,
+.best-score {
+  margin-top: 8px;
+  font-size: 0.86rem;
+}
+
+.seed-line {
+  overflow-wrap: anywhere;
 }
 
 .boot-message {
@@ -492,6 +569,112 @@ select {
     min-height: 300px;
     padding: 20px;
   }
+
+  .mode-picker {
+    grid-template-columns: 1fr;
+  }
+
+  .action-buttons {
+    flex-wrap: wrap;
+    justify-content: stretch;
+  }
+
+  .action-buttons button {
+    flex: 1 1 132px;
+  }
+
+  .submit-hint {
+    text-align: left;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    padding: 14px;
+  }
+
+  .brand {
+    gap: 10px;
+  }
+
+  .seal {
+    width: 48px;
+    height: 48px;
+  }
+
+  .brand h1 {
+    font-size: 1.25rem;
+  }
+
+  .brand p {
+    font-size: 0.84rem;
+  }
+
+  .form-card,
+  .card {
+    padding: 12px;
+  }
+
+  .field,
+  .checks {
+    padding: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    scroll-behavior: auto !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+@keyframes dangerPulse {
+  from {
+    filter: saturate(1);
+  }
+
+  to {
+    filter: saturate(1.45) brightness(1.08);
+  }
+}
+
+@keyframes bannerShakeA {
+  0% {
+    transform: translateX(0);
+  }
+
+  35% {
+    transform: translateX(-5px);
+  }
+
+  70% {
+    transform: translateX(4px);
+  }
+
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes bannerShakeB {
+  0% {
+    transform: translateX(0);
+  }
+
+  35% {
+    transform: translateX(5px);
+  }
+
+  70% {
+    transform: translateX(-4px);
+  }
+
+  100% {
+    transform: translateX(0);
+  }
 }
 
 .demo-badge {
@@ -506,41 +689,12 @@ select {
   letter-spacing: 0.08em;
 }
 
-.hard-toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 14px 0;
-  padding: 12px 14px;
-  border: 1px dashed var(--line);
-  border-radius: 12px;
-  color: var(--ink);
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-.hard-toggle input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
-}
-
 .score-line {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-weight: 700;
+  font-weight: 950;
   font-size: 1.1rem;
-  letter-spacing: 0.06em;
+  letter-spacing: 0;
   color: var(--accent-strong);
 }
-
-.hard-badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--yellow);
-  color: var(--ink);
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-

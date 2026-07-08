@@ -19,14 +19,102 @@
     <script>
       if (window.Elm && window.Elm.Main) {
         const params = new URLSearchParams(window.location.search);
-        const demoMode =
-          params.get("demo") === "1" ||
-          window.location.hostname.endsWith(".github.io");
+        const storageKey = "form-panic-bureau.bestScores.v1";
+        const now = new Date();
+        const today = [
+          now.getFullYear(),
+          String(now.getMonth() + 1).padStart(2, "0"),
+          String(now.getDate()).padStart(2, "0"),
+        ].join("-");
+        const rawSeed = Number.parseInt(params.get("seed") || "", 10);
+        const demoMode = params.get("demo") === "1";
 
-        window.Elm.Main.init({
+        const app = window.Elm.Main.init({
           node: document.getElementById("app"),
-          flags: { demoMode },
+          flags: {
+            demoMode,
+            today,
+            seed: Number.isSafeInteger(rawSeed) ? rawSeed : null,
+            bestScores: readBestScores(),
+          },
         });
+
+        if (app.ports && app.ports.storeBestScore) {
+          app.ports.storeBestScore.subscribe((entry) => {
+            const bestScores = readBestScores();
+            const sanitized = sanitizeScore(entry);
+
+            if (
+              sanitized &&
+              (!bestScores[sanitized.mode] ||
+                sanitized.score > bestScores[sanitized.mode].score)
+            ) {
+              bestScores[sanitized.mode] = sanitized;
+              window.localStorage.setItem(storageKey, JSON.stringify(bestScores));
+            }
+          });
+        }
+
+        function readBestScores() {
+          try {
+            const parsed = JSON.parse(window.localStorage.getItem(storageKey) || "{}");
+            return {
+              classic: sanitizeScore(parsed.classic),
+              daily: sanitizeScore(parsed.daily),
+              hard: sanitizeScore(parsed.hard),
+              endless: sanitizeScore(parsed.endless),
+              speedrun: sanitizeScore(parsed.speedrun),
+              zombie: sanitizeScore(parsed.zombie),
+            };
+          } catch (_) {
+            return {
+              classic: null,
+              daily: null,
+              hard: null,
+              endless: null,
+              speedrun: null,
+              zombie: null,
+            };
+          }
+        }
+
+        function sanitizeScore(value) {
+          if (!value || typeof value !== "object") {
+            return null;
+          }
+
+          const score = Math.trunc(Number(value.score));
+          const secondsLeft = Math.trunc(Number(value.secondsLeft));
+          const elapsed = Math.trunc(Number(value.elapsed));
+          const formsCleared = Math.trunc(Number(value.formsCleared || 0));
+          const dodges = Math.trunc(Number(value.dodges));
+          const misclicks = Math.trunc(Number(value.misclicks));
+          const mode = String(value.mode || "");
+          const date = String(value.date || "");
+
+          if (
+            !["classic", "daily", "hard", "endless", "speedrun", "zombie"].includes(mode) ||
+            !Number.isFinite(score) ||
+            !Number.isFinite(secondsLeft) ||
+            !Number.isFinite(elapsed) ||
+            !Number.isFinite(formsCleared) ||
+            !Number.isFinite(dodges) ||
+            !Number.isFinite(misclicks)
+          ) {
+            return null;
+          }
+
+          return {
+            mode,
+            score,
+            secondsLeft,
+            elapsed,
+            formsCleared,
+            dodges,
+            misclicks,
+            date,
+          };
+        }
       } else {
         document.getElementById("app").innerHTML = `
           <main class="boot-message">

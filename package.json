@@ -6,7 +6,10 @@
     "build:frontend": "node frontend/scripts/build.mjs --optimize",
     "build:frontend:debug": "node frontend/scripts/build.mjs",
     "build": "npm run build:frontend",
-    "check": "npm run build:frontend:debug",
+    "format:check": "elm-format --validate frontend/src frontend/tests frontend/review/src",
+    "review": "cd frontend && npx --yes elm-review@2.13.5 --no-color",
+    "test": "cd frontend && elm-test",
+    "check": "npm run build:frontend:debug && npm run format:check && npm run test && npm run review",
     "start": "node scripts/serve-static.mjs",
     "dev": "npm run build:frontend:debug && npm run start"
   },

@@ -27,6 +27,8 @@ http://127.0.0.1:4000
 ```bash
 npm run build
 npm run check
+npm run test
+npm run review
 npm run dev
 npm start
 ```

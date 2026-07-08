@@ -20,8 +20,5 @@ jobs:
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Compile Elm (debug)
+      - name: Run Elm checks and tests
         run: nix develop --command npm run check
-
-      - name: Verify formatting
-        run: nix develop --command elm-format --validate frontend/src

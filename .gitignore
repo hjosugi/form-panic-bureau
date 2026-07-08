@@ -2,6 +2,7 @@
 node_modules/
 elm-stuff/
 frontend/elm-stuff/
+frontend/review/elm-stuff/
 
 # Build output
 dist/
