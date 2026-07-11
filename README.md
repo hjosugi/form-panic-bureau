@@ -1,3 +1,6 @@
+<!-- i18n: language-switcher -->
+[English](README.md) | [日本語](README.ja.md)
+
 # Form Panic
 
 Elmだけで作る、理不尽フォーム突破ブラウザゲームです。
