@@ -3,13 +3,13 @@
 
 # Form Panic
 
-Elmだけで作る、理不尽フォーム突破ブラウザゲームです。
+A browser game about beating an unreasonable form, built entirely in Elm.
 
-60秒以内にフォームの不備を全部つぶして、逃げる`Accept`ボタンを押せたら勝ちです。昔からある「わざと使いづらいフォーム」系のパロディを、軽く遊べる1画面ゲームにしています。
+Clear every complaint the form raises within 60 seconds and manage to hit the fleeing `Accept` button, and you win. It takes the long-standing "deliberately awful form" parody and turns it into a single-screen game you can pick up quickly.
 
-## 使い方
+## Getting started
 
-このrepoのtoolchainはNixに統一しています。
+The toolchain for this repo is standardised on Nix.
 
 ```bash
 nix develop
@@ -17,15 +17,15 @@ npm run build
 npm start
 ```
 
-ブラウザで開きます。
+Open it in a browser.
 
 ```text
 http://127.0.0.1:4000
 ```
 
-ビルド結果は`dist/`に出ます。`dist/index.html`を直接開いても遊べます。
+The build output lands in `dist/`. Opening `dist/index.html` directly works too.
 
-## コマンド
+## Commands
 
 ```bash
 npm run build
@@ -36,7 +36,7 @@ npm run dev
 npm start
 ```
 
-Nix appとしても呼べます。
+They can also be invoked as Nix apps.
 
 ```bash
 nix run .#build
@@ -51,11 +51,11 @@ direnv allow
 code .
 ```
 
-推奨拡張はElm Language Server、Nix IDE、direnvです。`.vscode/tasks.json`のtaskは`nix develop --command ...`経由で動きます。Elmプロジェクト本体は`frontend/`にあります（`frontend/elm.json`が唯一の定義）。
+The recommended extensions are Elm Language Server, Nix IDE, and direnv. The tasks in `.vscode/tasks.json` run through `nix develop --command ...`. The Elm project itself lives in `frontend/` (`frontend/elm.json` is the only definition).
 
-## デプロイ
+## Deployment
 
-`main`へpushするとGitHub Pages workflowが`dist/`を公開します。
+Pushing to `main` makes the GitHub Pages workflow publish `dist/`.
 
 ```text
 https://hjosugi.github.io/form-panic-bureau/
