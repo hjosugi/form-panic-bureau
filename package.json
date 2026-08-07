@@ -11,7 +11,9 @@
     "test": "cd frontend && elm-test",
     "check": "npm run build:frontend:debug && npm run format:check && npm run test && npm run review",
     "start": "node scripts/serve-static.mjs",
-    "dev": "npm run build:frontend:debug && npm run start"
+    "dev": "npm run build:frontend:debug && npm run start",
+    "graphify:setup": "sh scripts/graphify.sh setup",
+    "graphify:update": "sh scripts/graphify.sh update"
   },
   "engines": {
     "node": ">=20"
